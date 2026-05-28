@@ -1,0 +1,35 @@
+   ▲ Next.js 15.5.18
+   - Local:        http://localhost:3000
+   - Network:      http://140.117.25.23:3000
+   - Environments: .env.local
+
+ ✓ Starting...
+ ✓ Ready in 3s
+ ○ Compiling /middleware ...
+ ✓ Compiled /middleware in 1066ms (115 modules)
+ ○ Compiling / ...
+ ✓ Compiled / in 5.8s (573 modules)
+ GET / 200 in 6582ms
+ ○ Compiling /map ...
+ ✓ Compiled /map in 1445ms (651 modules)
+ GET /map 200 in 2135ms
+ ○ Compiling /artisan/[id] ...
+ ✓ Compiled /artisan/[id] in 565ms (648 modules)
+ GET /artisan/art-chen 200 in 1985ms
+ ○ Compiling /booking/[slotId] ...
+ ✓ Compiled /booking/[slotId] in 565ms (657 modules)
+ GET /booking/slot-chen-1 200 in 1760ms
+ ○ Compiling /dashboard ...
+ ✓ Compiled /dashboard in 645ms (670 modules)
+ GET /dashboard 200 in 946ms
+ ○ Compiling /artisan/[id]/impact ...
+ ✓ Compiled /artisan/[id]/impact in 571ms (677 modules)
+ GET /artisan/art-chen/impact 200 in 1775ms
+ GET /map 200 in 180ms
+ GET / 200 in 156ms
+ GET /map 200 in 150ms
+ GET /artisan/art-chen 200 in 177ms
+ GET /booking/slot-chen-1 200 in 148ms
+ GET /dashboard 200 in 130ms
+ GET /artisan/art-chen/impact 200 in 145ms
+ GET /map 200 in 145ms
