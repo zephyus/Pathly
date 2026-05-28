@@ -26,53 +26,103 @@ export default function MapView({
   onArtisanClick,
   selectedArtisanId,
 }: MapViewProps) {
-  const selectedArtisan = artisans.find((artisan) => artisan.id === selectedArtisanId) ?? null;
+  const selectedArtisan =
+    artisans.find((artisan) => artisan.id === selectedArtisanId) ?? null;
   const userPosition = toMapPosition(userLat, userLng);
 
   return (
-    <div className="relative w-full h-full overflow-hidden" style={{ background: '#edf1ef' }}>
-      {/* Refined map background with topographic feel */}
+    <div className="relative h-full w-full overflow-hidden" style={{ background: '#edf1ef' }}>
       <div
         className="absolute inset-0"
         style={{
-          backgroundImage: 'linear-gradient(90deg, rgba(255,255,255,0.3) 1px, transparent 1px), linear-gradient(0deg, rgba(255,255,255,0.3) 1px, transparent 1px)',
+          backgroundImage:
+            'linear-gradient(90deg, rgba(255,255,255,0.3) 1px, transparent 1px), linear-gradient(0deg, rgba(255,255,255,0.3) 1px, transparent 1px)',
           backgroundSize: '60px 60px',
         }}
       />
 
-      {/* SVG map illustration with refined strokes */}
       <svg
-        className="absolute inset-0 w-full h-full"
+        className="absolute inset-0 h-full w-full"
         viewBox="0 0 1000 1000"
         preserveAspectRatio="none"
         aria-hidden="true"
       >
-        {/* Water area */}
-        <path d="M0 720 C150 670 210 730 360 680 C550 615 690 650 1000 570 L1000 1000 L0 1000 Z" fill="#d4e8ef" />
-        {/* Main roads */}
-        <path d="M-40 300 C180 250 320 350 510 290 C690 236 790 270 1040 205" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="44" strokeLinecap="round" />
-        <path d="M-40 300 C180 250 320 350 510 290 C690 236 790 270 1040 205" fill="none" stroke="#bcc8d6" strokeWidth="2" strokeDasharray="20 16" opacity="0.6" />
-        <path d="M120 930 C170 780 215 650 260 500 C312 328 370 180 440 40" fill="none" stroke="rgba(255,255,255,0.92)" strokeWidth="38" strokeLinecap="round" />
-        <path d="M120 930 C170 780 215 650 260 500 C312 328 370 180 440 40" fill="none" stroke="#bcc8d6" strokeWidth="2" strokeDasharray="18 14" opacity="0.6" />
-        <path d="M760 1010 C735 820 730 680 745 540 C765 365 835 230 930 25" fill="none" stroke="rgba(255,255,255,0.92)" strokeWidth="36" strokeLinecap="round" />
-        <path d="M760 1010 C735 820 730 680 745 540 C765 365 835 230 930 25" fill="none" stroke="#bcc8d6" strokeWidth="2" strokeDasharray="16 12" opacity="0.6" />
-        <path d="M-20 540 C190 500 300 545 470 500 C620 460 760 440 1030 455" fill="none" stroke="rgba(255,255,255,0.94)" strokeWidth="32" strokeLinecap="round" />
-        <path d="M-20 540 C190 500 300 545 470 500 C620 460 760 440 1030 455" fill="none" stroke="#bcc8d6" strokeWidth="2" strokeDasharray="14 12" opacity="0.65" />
+        <path
+          d="M0 720 C150 670 210 730 360 680 C550 615 690 650 1000 570 L1000 1000 L0 1000 Z"
+          fill="#d4e8ef"
+        />
+        <path
+          d="M-40 300 C180 250 320 350 510 290 C690 236 790 270 1040 205"
+          fill="none"
+          stroke="rgba(255,255,255,0.9)"
+          strokeWidth="44"
+          strokeLinecap="round"
+        />
+        <path
+          d="M-40 300 C180 250 320 350 510 290 C690 236 790 270 1040 205"
+          fill="none"
+          stroke="#bcc8d6"
+          strokeWidth="2"
+          strokeDasharray="20 16"
+          opacity="0.6"
+        />
+        <path
+          d="M120 930 C170 780 215 650 260 500 C312 328 370 180 440 40"
+          fill="none"
+          stroke="rgba(255,255,255,0.92)"
+          strokeWidth="38"
+          strokeLinecap="round"
+        />
+        <path
+          d="M120 930 C170 780 215 650 260 500 C312 328 370 180 440 40"
+          fill="none"
+          stroke="#bcc8d6"
+          strokeWidth="2"
+          strokeDasharray="18 14"
+          opacity="0.6"
+        />
+        <path
+          d="M760 1010 C735 820 730 680 745 540 C765 365 835 230 930 25"
+          fill="none"
+          stroke="rgba(255,255,255,0.92)"
+          strokeWidth="36"
+          strokeLinecap="round"
+        />
+        <path
+          d="M760 1010 C735 820 730 680 745 540 C765 365 835 230 930 25"
+          fill="none"
+          stroke="#bcc8d6"
+          strokeWidth="2"
+          strokeDasharray="16 12"
+          opacity="0.6"
+        />
+        <path
+          d="M-20 540 C190 500 300 545 470 500 C620 460 760 440 1030 455"
+          fill="none"
+          stroke="rgba(255,255,255,0.94)"
+          strokeWidth="32"
+          strokeLinecap="round"
+        />
+        <path
+          d="M-20 540 C190 500 300 545 470 500 C620 460 760 440 1030 455"
+          fill="none"
+          stroke="#bcc8d6"
+          strokeWidth="2"
+          strokeDasharray="14 12"
+          opacity="0.65"
+        />
       </svg>
 
-      {/* Area labels */}
-      <MapLabel label="鹽埕區" className="left-[13%] top-[58%]" />
-      <MapLabel label="駁二藝術特區" className="left-[9%] top-[70%]" />
-      <MapLabel label="苓雅區" className="right-[17%] top-[43%]" />
-      <MapLabel label="文化中心" className="right-[8%] top-[27%]" />
+      <MapLabel label="鹽埕" className="left-[13%] top-[58%]" />
+      <MapLabel label="駁二藝術特區" className="left-[8%] top-[70%]" />
+      <MapLabel label="文化中心" className="right-[17%] top-[43%]" />
+      <MapLabel label="衛武營" className="right-[9%] top-[27%]" />
       <MapLabel label="高雄港" className="left-[8%] bottom-[11%]" muted />
 
-      {/* User location dot */}
       <div
         className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
         style={{ left: `${userPosition.x}%`, top: `${userPosition.y}%` }}
       >
-        {/* Pulse ring */}
         <div
           className="absolute inset-0 rounded-full"
           style={{
@@ -84,10 +134,9 @@ export default function MapView({
             animation: 'pin-pulse 2s ease-out infinite',
           }}
         />
-        <div className="relative w-4 h-4 rounded-full bg-primary-600 border-[3px] border-white shadow-[0_2px_12px_rgba(10,92,212,0.35)]" />
+        <div className="relative h-4 w-4 rounded-full border-[3px] border-white bg-primary-600 shadow-[0_2px_12px_rgba(10,92,212,0.35)]" />
       </div>
 
-      {/* Artisan pins */}
       {artisans.map((artisan) => {
         const config = CATEGORY_CONFIG[artisan.category as ArtisanCategory];
         const position = toMapPosition(artisan.lat, artisan.lng);
@@ -98,7 +147,7 @@ export default function MapView({
             key={artisan.id}
             type="button"
             onClick={() => onArtisanClick?.(artisan)}
-            className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 grid place-items-center rounded-full border-[2.5px] border-white transition-all duration-300 ${
+            className={`absolute z-20 grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-[2.5px] border-white transition-all duration-300 ${
               isSelected ? 'h-[52px] w-[52px] scale-110' : 'h-11 w-11 hover:scale-110'
             }`}
             style={{
@@ -109,35 +158,44 @@ export default function MapView({
                 ? `0 16px 40px ${config.color}35, 0 0 0 6px rgba(255,255,255,0.4)`
                 : `0 8px 24px ${config.color}28`,
             }}
-            aria-label={`${artisan.artisan_name}，${artisan.title}`}
+            aria-label={`${artisan.artisan_name} ${artisan.title}`}
           >
-            <span className={isSelected ? 'text-sm font-black text-white' : 'text-xs font-black text-white'}>{config.icon}</span>
+            <span className={isSelected ? 'text-sm font-black text-white' : 'text-xs font-black text-white'}>
+              {config.icon}
+            </span>
           </button>
         );
       })}
 
-      {/* Map info badge */}
       <div className="absolute right-4 top-32 z-20 hidden rounded-full border border-black/5 bg-white/78 px-3.5 py-2 text-xs font-medium text-dark-700 shadow-sm backdrop-blur-2xl sm:block">
         <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-primary-600" />
-        高雄市中心 Demo
+        Kaohsiung pilot map
       </div>
 
-      {/* Selected artisan popup */}
       {selectedArtisan && (
         <div
-          className="absolute left-4 right-4 top-32 z-30 mx-auto max-w-sm rounded-2xl border border-white/70 bg-white/88 p-5 backdrop-blur-3xl md:left-auto md:right-6 md:top-28 animate-scale-in"
-          style={{ boxShadow: '0 24px 60px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.04)' }}
+          className="animate-scale-in absolute left-4 right-4 top-32 z-30 mx-auto max-w-sm rounded-2xl border border-white/70 bg-white/88 p-5 backdrop-blur-3xl md:left-auto md:right-6 md:top-28"
+          style={{
+            boxShadow: '0 24px 60px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.04)',
+          }}
         >
           <div className="flex items-start gap-3.5">
             <div
               className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-sm font-black"
-              style={{ backgroundColor: CATEGORY_CONFIG[selectedArtisan.category].bgColor }}
+              style={{
+                backgroundColor: CATEGORY_CONFIG[selectedArtisan.category].bgColor,
+              }}
             >
               {CATEGORY_CONFIG[selectedArtisan.category].icon}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-base font-bold text-dark-900 tracking-tight">{selectedArtisan.artisan_name}</p>
-              <p className="text-sm font-semibold" style={{ color: CATEGORY_CONFIG[selectedArtisan.category].color }}>
+              <p className="text-base font-bold tracking-tight text-dark-900">
+                {selectedArtisan.artisan_name}
+              </p>
+              <p
+                className="text-sm font-semibold"
+                style={{ color: CATEGORY_CONFIG[selectedArtisan.category].color }}
+              >
                 {selectedArtisan.title}
               </p>
               <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-dark-700/55">
@@ -146,12 +204,12 @@ export default function MapView({
             </div>
           </div>
           <div className="mt-4 flex items-center justify-between gap-3">
-            <span className="text-xs text-dark-700/45 font-medium">
-              約 {(selectedArtisan.dist_meters / 1000).toFixed(1)}km
+            <span className="text-xs font-medium text-dark-700/45">
+              距離 {(selectedArtisan.dist_meters / 1000).toFixed(1)} km
             </span>
             <Link
               href={`/artisan/${selectedArtisan.id}`}
-              className="btn-primary !py-2.5 !px-5 !text-sm !rounded-full"
+              className="btn-primary !rounded-full !px-5 !py-2.5 !text-sm"
             >
               查看詳情
             </Link>
@@ -183,8 +241,11 @@ function MapLabel({
 }
 
 function toMapPosition(lat: number, lng: number) {
-  const x = ((lng - MAP_BOUNDS.minLng) / (MAP_BOUNDS.maxLng - MAP_BOUNDS.minLng)) * 100;
-  const y = (1 - (lat - MAP_BOUNDS.minLat) / (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat)) * 100;
+  const x =
+    ((lng - MAP_BOUNDS.minLng) / (MAP_BOUNDS.maxLng - MAP_BOUNDS.minLng)) * 100;
+  const y =
+    (1 - (lat - MAP_BOUNDS.minLat) / (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat)) *
+    100;
 
   return {
     x: clamp(x, 7, 93),

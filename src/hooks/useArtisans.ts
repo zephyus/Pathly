@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { MAP_CONFIG } from '@/lib/constants';
-import { useDemoData } from '@/lib/demo-store';
+import { useAppData } from '@/lib/app-store';
 import type { ArtisanCategory } from '@/lib/types';
 
 interface UseArtisansOptions {
@@ -18,17 +18,17 @@ export function useArtisans({
   category = null,
   radius = MAP_CONFIG.searchRadiusMeters,
 }: UseArtisansOptions) {
-  const demo = useDemoData();
+  const app = useAppData();
 
   const artisans = useMemo(
-    () => demo.getNearbyArtisans(latitude, longitude, category, radius),
-    [category, demo, latitude, longitude, radius]
+    () => app.getNearbyArtisans(latitude, longitude, category, radius),
+    [app, category, latitude, longitude, radius]
   );
 
   return {
     artisans,
-    loading: false,
+    loading: app.loading ?? false,
     error: null,
-    refetch: demo.refresh,
+    refetch: app.refresh,
   };
 }

@@ -1,306 +1,212 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { BOOKING_STATUS_CONFIG } from '@/lib/constants';
-import { formatDateLabel, formatTimeRange } from '@/lib/demo-data';
-import type { BookingDetail } from '@/lib/demo-data';
-import { resetDemoState, useDemoData } from '@/lib/demo-store';
-import type { BookingStatus, UserRole } from '@/lib/types';
-
-const tabs: { key: BookingStatus; label: string }[] = [
-  { key: 'pending', label: '待確認' },
-  { key: 'confirmed', label: '已確認' },
-  { key: 'completed', label: '已完成' },
-  { key: 'rejected', label: '已婉拒' },
-];
+import Link from 'next/link';
+import { useMemo } from 'react';
+import { BOOKING_STATUS_CONFIG, CONSENT_STATUS_CONFIG, VISIT_REQUEST_STATUS_CONFIG } from '@/lib/constants';
+import { useUser } from '@/hooks/useUser';
+import { useAppData } from '@/lib/app-store';
 
 export default function DashboardPage() {
-  const demo = useDemoData();
-  const [activeTab, setActiveTab] = useState<BookingStatus>('pending');
-  const [rejectingId, setRejectingId] = useState<string | null>(null);
-  const [rejectNote, setRejectNote] = useState('');
-  const [incomingParams, setIncomingParams] = useState<URLSearchParams | null>(null);
-  const [incomingStatus, setIncomingStatus] = useState<BookingStatus>('pending');
-  const [incomingNote, setIncomingNote] = useState<string | null>(null);
+  const { profile } = useUser();
+  const app = useAppData();
 
-  useEffect(() => {
-    setIncomingParams(new URLSearchParams(window.location.search));
-  }, []);
-
-  const bookings = useMemo(() => demo.getBookingDetails(), [demo]);
-  const incomingBooking = useMemo<BookingDetail | null>(() => {
-    if (incomingParams?.get('demoBooking') !== '1') return null;
-    const slotId = incomingParams.get('slotId');
-    const slot = demo.state.slots.find((item) => item.id === slotId);
-    if (!slot) return null;
-
-    const artisan = demo.state.artisans.find((item) => item.id === slot.artisan_id);
-    if (!artisan) return null;
-
-    const artisanProfile = demo.getProfile(artisan.user_id);
-    if (!artisanProfile) return null;
-
-    const attendeeName = incomingParams.get('name') || 'Demo 參訪者';
-    const contact = incomingParams.get('contact') || 'demo@pathly.local';
-    const role = (incomingParams.get('role') as UserRole | null) || 'student';
-    const groupSize = Math.max(1, Number(incomingParams.get('group')) || 1);
-    const bookingId = `incoming-${slot.id}-${attendeeName}-${contact}`;
-
-    return {
-      id: bookingId,
-      slot_id: slot.id,
-      user_id: 'incoming-demo-user',
-      attendee_name: attendeeName,
-      contact,
-      group_size: groupSize,
-      grade: incomingParams.get('grade'),
-      course_topic: incomingParams.get('topic'),
-      status: incomingStatus,
-      note: incomingStatus === 'rejected' ? incomingNote : null,
-      created_at: `${slot.date}T08:00:00.000Z`,
-      updated_at: `${slot.date}T08:00:00.000Z`,
-      slot,
-      artisan,
-      artisanProfile,
-      attendeeProfile: {
-        id: 'incoming-demo-user',
-        email: contact.includes('@') ? contact : 'demo@pathly.local',
-        name: attendeeName,
-        role,
-        phone: contact.includes('@') ? null : contact,
-        avatar_url: null,
-        created_at: `${slot.date}T08:00:00.000Z`,
-        updated_at: `${slot.date}T08:00:00.000Z`,
-      },
-    };
-  }, [demo, incomingNote, incomingParams, incomingStatus]);
-  const bookingRows = useMemo(() => {
-    if (!incomingBooking || bookings.some((booking) => booking.id === incomingBooking.id)) {
-      return bookings;
+  const visitRequests = useMemo(
+    () => (profile ? app.getVisitRequestsForProfile(profile.id) : []),
+    [app, profile]
+  );
+  const notifications = useMemo(
+    () => (profile ? app.getNotificationsForProfile(profile.id) : []),
+    [app, profile]
+  );
+  const bookings = useMemo(() => {
+    if (!profile) return [];
+    if (profile.role === 'artisan') {
+      const artisan = app.state.artisans.find((item) => item.user_id === profile.id);
+      return app.getBookingDetails().filter((item) => item.artisan.id === artisan?.id);
     }
-    return [incomingBooking, ...bookings];
-  }, [bookings, incomingBooking]);
-  const filteredBookings = bookingRows.filter((booking) => booking.status === activeTab);
+    return app.getBookingDetails().filter((item) => item.user_id === profile.id);
+  }, [app, profile]);
 
-  const handleReject = (bookingId: string) => {
-    if (incomingBooking?.id === bookingId) {
-      setIncomingStatus('rejected');
-      setIncomingNote(rejectNote || '職人本週已有其他安排，歡迎改約其他時段。');
-      setRejectingId(null);
-      setRejectNote('');
-      setActiveTab('rejected');
-      return;
-    }
-    demo.updateBookingStatus(bookingId, 'rejected', rejectNote || '職人本週已有其他安排，歡迎改約其他時段。');
-    setRejectingId(null);
-    setRejectNote('');
-  };
-
-  const handleConfirm = (bookingId: string) => {
-    if (incomingBooking?.id === bookingId) {
-      setIncomingStatus('confirmed');
-      setActiveTab('confirmed');
-      return;
-    }
-    demo.updateBookingStatus(bookingId, 'confirmed');
-  };
-
-  const handleComplete = (bookingId: string) => {
-    if (incomingBooking?.id === bookingId) {
-      setIncomingStatus('completed');
-      setActiveTab('completed');
-      return;
-    }
-    demo.updateBookingStatus(bookingId, 'completed');
-  };
-
-  const handleReset = () => {
-    resetDemoState();
-    demo.refresh();
-    setActiveTab('pending');
-    setIncomingParams(null);
-  };
+  const metrics = app.summarizeDashboardMetrics();
 
   return (
     <div className="min-h-screen w-full p-5 md:px-10 md:py-10">
       <div className="mx-auto max-w-6xl">
-        {/* Header */}
         <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="text-xs font-semibold text-dark-700/35 uppercase tracking-wider mb-1">Pathly Studio</p>
-            <h1 className="text-2xl md:text-3xl font-bold text-dark-900 tracking-tight">預約管理</h1>
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-dark-700/35">
+              Pathly Workspace
+            </p>
+            <h1 className="text-2xl font-bold tracking-tight text-dark-900 md:text-3xl">
+              {profile?.name || 'Dashboard'}
+            </h1>
             <p className="mt-1.5 text-sm text-dark-700/45">
-              查看申請、回覆預約，安排下一次職涯參訪。
+              根據角色提供參訪、同意、回饋與審核的統一工作台。
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <button onClick={handleReset} className="btn-secondary !py-2.5 text-sm">
-              重置 Demo
-            </button>
-            <div className="rounded-full border border-success-500/15 bg-success-500/8 px-5 py-2.5 text-sm font-semibold text-success-600">
-              🔔 {demo.state.notifications.length} 則通知
+            <Link href="/map" className="btn-secondary !py-2.5 text-sm">
+              打開地圖
+            </Link>
+            <span className="rounded-full border border-success-500/15 bg-success-500/8 px-5 py-2.5 text-sm font-semibold text-success-600">
+              {notifications.length} 則通知
+            </span>
+          </div>
+        </div>
+
+        <div className="mb-8 grid gap-4 md:grid-cols-5">
+          {[
+            { label: '完成參訪', value: metrics.total_completed_visits },
+            { label: '學生參與', value: metrics.total_students },
+            { label: '待家長同意', value: metrics.consent_pending_count },
+            { label: '活躍職人', value: metrics.active_artisans },
+            {
+              label: '心得回收率',
+              value: `${Math.round(metrics.review_completion_rate * 100)}%`,
+            },
+          ].map((metric) => (
+            <div key={metric.label} className="glass-card p-5" style={{ cursor: 'default' }}>
+              <p className="text-xs font-semibold uppercase tracking-wider text-dark-700/35">
+                {metric.label}
+              </p>
+              <p className="mt-2 text-2xl font-bold tracking-tight text-dark-900">
+                {metric.value}
+              </p>
             </div>
-          </div>
+          ))}
         </div>
 
-        {/* Segmented Control Tabs */}
-        <div className="mb-7 flex gap-1 overflow-x-auto rounded-2xl border border-surface-200/60 bg-surface-100/60 p-1 shadow-sm backdrop-blur-xl">
-          {tabs.map((tab) => {
-            const count = bookingRows.filter((booking) => booking.status === tab.key).length;
-            return (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`px-5 py-2.5 rounded-xl text-sm font-medium transition-all duration-300 whitespace-nowrap ${
-                  activeTab === tab.key
-                    ? 'bg-white text-dark-900 shadow-sm font-semibold'
-                    : 'text-dark-700/50 hover:text-dark-800'
-                }`}
-              >
-                {tab.label}
-                {count > 0 && (
-                  <span className={`ml-2 px-2 py-0.5 rounded-full text-xs ${
-                    activeTab === tab.key ? 'bg-dark-900 text-white' : 'bg-surface-200 text-dark-700'
-                  }`}>
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+          <section className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold tracking-tight text-dark-900">最新參訪案</h2>
+              <Link href="/dashboard/visits" className="text-sm font-semibold text-primary-700">
+                查看全部
+              </Link>
+            </div>
 
-        {/* Content */}
-        {filteredBookings.length === 0 ? (
-          <div className="glass-card p-12 text-center" style={{ cursor: 'default' }}>
-            <div className="text-4xl mb-4 opacity-30">📭</div>
-            <p className="text-dark-700/45">目前沒有{tabs.find((tab) => tab.key === activeTab)?.label}的預約</p>
-          </div>
-        ) : (
-          <div className="grid gap-4">
-            {filteredBookings.map((booking, index) => {
-              const statusConfig = BOOKING_STATUS_CONFIG[booking.status];
-              return (
-                <div
-                  key={booking.id}
-                  className="glass-card p-6 animate-fade-in-up"
-                  style={{ cursor: 'default', animationDelay: `${index * 0.04}s` }}
-                >
-                  {/* Left color accent bar */}
-                  <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                    <div>
-                      <div className="flex items-center gap-3 mb-1">
-                        <h3 className="font-bold text-dark-900 text-lg tracking-tight">{booking.attendee_name}</h3>
-                        <span
-                          className="badge"
-                          style={{ backgroundColor: statusConfig.bgColor, color: statusConfig.color }}
-                        >
-                          {statusConfig.label}
-                        </span>
+            {visitRequests.length === 0 ? (
+              <div className="glass-card p-8 text-center" style={{ cursor: 'default' }}>
+                <p className="text-dark-700/45">目前沒有可顯示的參訪案。</p>
+              </div>
+            ) : (
+              visitRequests.slice(0, 4).map((visit) => {
+                const status = VISIT_REQUEST_STATUS_CONFIG[visit.status];
+                const detail = app.getVisitRequestDetail(visit.id);
+                return (
+                  <div key={visit.id} className="glass-card p-5" style={{ cursor: 'default' }}>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h3 className="font-semibold tracking-tight text-dark-900">
+                          {visit.class_name}
+                        </h3>
+                        <p className="mt-1 text-sm text-dark-700/50">
+                          {detail?.artisan_profile?.name || '未指定職人'} · {detail?.slot?.date || '-'}
+                        </p>
                       </div>
-                      <p className="text-sm text-dark-700/55">
-                        {roleLabel(booking.attendeeProfile.role)}
-                        {' · '}
-                        {booking.group_size} 人
-                        {booking.grade && ` · ${booking.grade}`}
+                      <span
+                        className="badge"
+                        style={{ backgroundColor: status.bgColor, color: status.color }}
+                      >
+                        {status.label}
+                      </span>
+                    </div>
+                    <div className="mt-4 grid gap-2 text-sm text-dark-700/50 md:grid-cols-3">
+                      <p>學生 {visit.student_count} 人</p>
+                      <p>已同意 {detail?.approved_count || 0} 人</p>
+                      <p>心得 {detail?.review_count || 0} 則</p>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </section>
+
+          <section className="space-y-4">
+            <h2 className="text-lg font-bold tracking-tight text-dark-900">通知與待辦</h2>
+            <div className="glass-card p-5" style={{ cursor: 'default' }}>
+              <div className="space-y-4">
+                {notifications.length === 0 ? (
+                  <p className="text-sm text-dark-700/45">目前沒有新的通知。</p>
+                ) : (
+                  notifications.slice(0, 5).map((item) => (
+                    <div key={item.id} className="border-b border-surface-200/60 pb-4 last:border-b-0 last:pb-0">
+                      <p className="text-sm font-semibold text-dark-900">{item.title}</p>
+                      <p className="mt-1 text-sm leading-relaxed text-dark-700/50">
+                        {item.message}
                       </p>
                     </div>
-                  </div>
+                  ))
+                )}
+              </div>
+            </div>
 
-                  <div className="mt-4 grid gap-2.5 text-sm text-dark-700/50 md:grid-cols-3">
-                    <span className="flex items-center gap-2">
-                      <span className="opacity-60">👨‍🔧</span> {booking.artisanProfile.name}
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <span className="opacity-60">📅</span> {formatDateLabel(booking.slot.date)} {formatTimeRange(booking.slot)}
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <span className="opacity-60">📞</span> {booking.contact}
-                    </span>
-                  </div>
-
-                  {booking.course_topic && (
-                    <p className="text-sm text-dark-700/45 mt-3.5">
-                      📚 課程主題：{booking.course_topic}
-                    </p>
-                  )}
-
-                  {booking.note && (
-                    <p className="text-sm text-dark-700/40 italic mt-3.5">
-                      婉拒理由：{booking.note}
-                    </p>
-                  )}
-
-                  {booking.status === 'pending' && (
-                    <div className="flex gap-3 mt-5 pt-5 border-t border-surface-200/50">
-                      <button
-                        onClick={() => handleConfirm(booking.id)}
-                        className="btn-primary flex-1 !py-2.5 text-sm"
-                      >
-                        確認
-                      </button>
-                      <button
-                        onClick={() => setRejectingId(booking.id)}
-                        className="btn-secondary flex-1 !py-2.5 text-sm !text-danger-500 !border-danger-200/60 hover:!bg-danger-400/8"
-                      >
-                        婉拒
-                      </button>
-                    </div>
-                  )}
-
-                  {booking.status === 'confirmed' && (
-                    <div className="mt-5 pt-5 border-t border-surface-200/50">
-                      <button
-                        onClick={() => handleComplete(booking.id)}
-                        className="btn-secondary w-full !py-2.5 text-sm"
-                      >
-                        標記為已完成
-                      </button>
-                    </div>
-                  )}
-
-                  {rejectingId === booking.id && (
-                    <div className="mt-5 rounded-2xl border border-danger-400/15 bg-danger-400/6 p-5 animate-fade-in">
-                      <p className="text-sm font-semibold text-dark-900 mb-3">婉拒理由</p>
-                      <textarea
-                        value={rejectNote}
-                        onChange={(event) => setRejectNote(event.target.value)}
-                        className="input-field !text-sm mb-3"
-                        rows={2}
-                        placeholder="例如：該時段已有其他安排，建議改約下週。"
-                      />
-                      <div className="flex gap-3">
-                        <button
-                          onClick={() => {
-                            setRejectingId(null);
-                            setRejectNote('');
-                          }}
-                          className="btn-secondary flex-1 !py-2.5 text-sm"
-                        >
-                          取消
-                        </button>
-                        <button
-                          onClick={() => handleReject(booking.id)}
-                          className="flex-1 px-4 py-2.5 rounded-full bg-danger-500 text-white text-sm font-semibold hover:bg-danger-600 transition-colors duration-250"
-                        >
-                          確定婉拒
-                        </button>
+            <div className="glass-card p-5" style={{ cursor: 'default' }}>
+              <h3 className="text-sm font-semibold text-dark-900">個人預約</h3>
+              <div className="mt-4 space-y-3">
+                {bookings.length === 0 ? (
+                  <p className="text-sm text-dark-700/45">目前沒有個人預約。</p>
+                ) : (
+                  bookings.slice(0, 4).map((booking) => {
+                    const status = BOOKING_STATUS_CONFIG[booking.status];
+                    return (
+                      <div key={booking.id} className="rounded-2xl bg-surface-50 px-4 py-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <p className="text-sm font-semibold text-dark-900">
+                            {booking.attendee_name}
+                          </p>
+                          <span
+                            className="badge"
+                            style={{ backgroundColor: status.bgColor, color: status.color }}
+                          >
+                            {status.label}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-sm text-dark-700/45">
+                          {booking.slot.date} · {booking.artisanProfile.name}
+                        </p>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            {profile?.role === 'parent' ? (
+              <div className="glass-card p-5" style={{ cursor: 'default' }}>
+                <h3 className="text-sm font-semibold text-dark-900">同意書狀態</h3>
+                <div className="mt-4 space-y-3">
+                  {visitRequests.map((visit) => {
+                    const detail = app.getVisitRequestDetail(visit.id);
+                    return (
+                      <div key={visit.id} className="rounded-2xl bg-surface-50 px-4 py-3">
+                        <p className="text-sm font-semibold text-dark-900">{visit.class_name}</p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {detail?.consents.map((consent) => {
+                            const config = CONSENT_STATUS_CONFIG[consent.status];
+                            return (
+                              <span
+                                key={consent.id}
+                                className="badge"
+                                style={{
+                                  backgroundColor: config.bgColor,
+                                  color: config.color,
+                                }}
+                              >
+                                {config.label}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
-        )}
+              </div>
+            ) : null}
+          </section>
+        </div>
       </div>
     </div>
   );
-}
-
-function roleLabel(role: string) {
-  if (role === 'teacher') return '老師';
-  if (role === 'parent') return '家長';
-  if (role === 'artisan') return '職人';
-  return '學生';
 }

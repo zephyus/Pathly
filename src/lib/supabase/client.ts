@@ -1,3 +1,20 @@
+'use client';
+
+import { createBrowserClient } from '@supabase/ssr';
+
+let browserClient: ReturnType<typeof createBrowserClient> | null = null;
+
 export function createClient() {
-  throw new Error('Pathly classroom demo runs without Supabase. Use src/lib/demo-store.ts instead.');
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!url || !anonKey) {
+    throw new Error('Missing Supabase browser configuration.');
+  }
+
+  if (!browserClient) {
+    browserClient = createBrowserClient(url, anonKey);
+  }
+
+  return browserClient;
 }

@@ -1,245 +1,151 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { ROLE_CONFIG } from '@/lib/constants';
-import { setDemoRole } from '@/lib/demo-store';
-import type { UserRole } from '@/lib/types';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
+import { isLiveMode } from '@/lib/app-mode';
+import { ROLE_CONFIG } from '@/lib/constants';
+import type { UserRole } from '@/lib/types';
+
+const liveRoles: UserRole[] = ['teacher', 'parent', 'artisan', 'school_admin'];
 
 export default function RegisterPage() {
   const router = useRouter();
-
-  const [step, setStep] = useState<'role' | 'form'>('role');
-  const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
-  const [form, setForm] = useState({ name: '', email: '', password: '' });
-  const [loading, setLoading] = useState(false);
+  const [role, setRole] = useState<UserRole>('teacher');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedRole) return;
-
-    setLoading(true);
-    setError('');
-
-    if (form.password.length < 6) {
-      setError('Demo 密碼請至少輸入 6 個字元');
-      setLoading(false);
+  const handleRegister = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!isLiveMode()) {
+      router.push('/demo-access');
       return;
     }
 
-    setDemoRole(selectedRole, {
-      name: form.name,
-      email: form.email,
-    });
-
-    setTimeout(() => {
-      if (selectedRole === 'artisan') {
-        router.push('/dashboard/profile');
-      } else {
-        router.push('/map');
-      }
-      router.refresh();
-    }, 250);
+    setLoading(true);
+    setError('');
+    try {
+      const supabase = createClient();
+      const { error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: {
+            name: name.trim(),
+            role,
+          },
+        },
+      });
+      if (signUpError) throw signUpError;
+      router.push('/auth/login');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '註冊失敗，請稍後再試。');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center hero-dark px-4 py-10">
-      {/* Ambient orbs */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div
-          className="absolute rounded-full"
-          style={{
-            top: '15%',
-            right: '25%',
-            width: '400px',
-            height: '400px',
-            background: 'radial-gradient(circle, rgba(41,121,232,0.08) 0%, transparent 70%)',
-            filter: 'blur(60px)',
-          }}
-        />
-        <div
-          className="absolute rounded-full"
-          style={{
-            bottom: '25%',
-            left: '20%',
-            width: '350px',
-            height: '350px',
-            background: 'radial-gradient(circle, rgba(185,135,45,0.08) 0%, transparent 70%)',
-            filter: 'blur(60px)',
-          }}
-        />
-      </div>
-
-      <div className="w-full max-w-md relative z-10 animate-scale-in">
-        {/* Logo */}
-        <div className="text-center mb-10">
-          <Link href="/" className="inline-flex items-center gap-2.5 mb-5">
-            <div
-              className="h-12 w-12 text-base rounded-[14px] grid place-items-center font-extrabold"
-              style={{
-                background: 'linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04))',
-                border: '1px solid rgba(255,255,255,0.1)',
-                color: 'white',
-                boxShadow: '0 8px 32px rgba(0,0,0,0.3)',
-              }}
-            >
+    <div className="hero-dark flex min-h-screen items-center justify-center px-4 py-10">
+      <div className="w-full max-w-xl rounded-[28px] border border-white/10 bg-white/6 p-8 backdrop-blur-3xl">
+        <div className="mb-8 text-center">
+          <Link href="/" className="inline-flex items-center gap-3 text-white">
+            <div className="grid h-11 w-11 place-items-center rounded-2xl border border-white/12 bg-white/10 text-sm font-black">
               P
             </div>
-            <span className="text-3xl font-semibold tracking-tight text-white">
-              Pathly
-            </span>
+            <span className="text-3xl font-semibold tracking-tight">Pathly</span>
           </Link>
-          <p style={{ color: 'rgba(255,255,255,0.4)' }}>建立本機 Demo 身份</p>
+          <p className="mt-4 text-sm text-white/45">
+            {isLiveMode()
+              ? '建立正式 live mode 帳號'
+              : '目前為 demo mode，會轉到 Demo Access'}
+          </p>
         </div>
 
-        <div
-          className="p-8 rounded-2xl"
-          style={{
-            background: 'rgba(255,255,255,0.06)',
-            border: '1px solid rgba(255,255,255,0.08)',
-            backdropFilter: 'blur(40px)',
-          }}
-        >
-          {step === 'role' ? (
-            <>
-              <h2 className="text-lg font-bold text-white mb-5 text-center tracking-tight">
-                你是？
-              </h2>
-              <div className="grid grid-cols-2 gap-3 mb-7">
-                {(Object.entries(ROLE_CONFIG) as [UserRole, typeof ROLE_CONFIG[UserRole]][]).map(
-                  ([role, config]) => (
-                    <button
-                      key={role}
-                      onClick={() => setSelectedRole(role)}
-                      className={`p-5 rounded-2xl text-left transition-all duration-300 border ${
-                        selectedRole === role
-                          ? 'border-white/25 bg-white/10'
-                          : 'border-white/[0.06] bg-white/[0.03] hover:bg-white/[0.06] hover:border-white/[0.1]'
-                      }`}
-                    >
-                      <div
-                        className="w-8 h-8 rounded-lg mb-3 grid place-items-center text-xs font-bold"
-                        style={{
-                          background: selectedRole === role ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.06)',
-                          color: selectedRole === role ? 'white' : 'rgba(255,255,255,0.5)',
-                        }}
-                      >
-                        {config.icon}
-                      </div>
-                      <div className="text-sm font-semibold" style={{ color: selectedRole === role ? 'white' : 'rgba(255,255,255,0.55)' }}>
-                        {config.label}
-                      </div>
-                    </button>
-                  )
-                )}
-              </div>
-              <button
-                onClick={() => selectedRole && setStep('form')}
-                disabled={!selectedRole}
-                className="w-full py-3.5 rounded-full font-semibold text-dark-900 bg-white hover:bg-white/90 transition-all duration-300 disabled:opacity-25 shadow-[0_4px_20px_rgba(255,255,255,0.15)]"
-              >
-                下一步
-              </button>
-            </>
-          ) : (
-            <form onSubmit={handleRegister} className="space-y-6">
-              <div className="text-center mb-5">
-                <span
-                  className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold"
-                  style={{
-                    background: 'rgba(255,255,255,0.08)',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                    color: 'rgba(255,255,255,0.7)',
-                  }}
-                >
-                  <span
-                    className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[0.68rem] font-bold"
-                    style={{ background: 'rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.7)' }}
-                  >
-                    {selectedRole && ROLE_CONFIG[selectedRole].icon}
-                  </span>
-                  {selectedRole && ROLE_CONFIG[selectedRole].label}
-                </span>
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold mb-2" style={{ color: 'rgba(255,255,255,0.7)' }}>姓名</label>
-                <input
-                  type="text"
-                  required
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="input-field !bg-white/[0.06] !border-white/[0.08] !text-white placeholder:!text-white/25 focus:!border-white/25 focus:!shadow-[0_0_0_4px_rgba(255,255,255,0.04)]"
-                  placeholder="你的姓名"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold mb-2" style={{ color: 'rgba(255,255,255,0.7)' }}>Email</label>
-                <input
-                  type="email"
-                  required
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  className="input-field !bg-white/[0.06] !border-white/[0.08] !text-white placeholder:!text-white/25 focus:!border-white/25 focus:!shadow-[0_0_0_4px_rgba(255,255,255,0.04)]"
-                  placeholder="your@email.com"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold mb-2" style={{ color: 'rgba(255,255,255,0.7)' }}>密碼</label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  className="input-field !bg-white/[0.06] !border-white/[0.08] !text-white placeholder:!text-white/25 focus:!border-white/25 focus:!shadow-[0_0_0_4px_rgba(255,255,255,0.04)]"
-                  placeholder="至少 6 個字元"
-                />
-              </div>
-
-              {error && (
-                <p className="text-sm text-danger-400 bg-danger-400/10 px-4 py-2.5 rounded-xl">
-                  {error}
-                </p>
-              )}
-
-              <div className="flex gap-3">
+        <form onSubmit={handleRegister} className="space-y-5">
+          <div>
+            <label className="mb-2 block text-sm font-medium text-white/70">角色</label>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {liveRoles.map((item) => (
                 <button
+                  key={item}
                   type="button"
-                  onClick={() => setStep('role')}
-                  className="flex-1 py-3 rounded-full font-semibold text-sm border transition-all duration-250"
-                  style={{
-                    borderColor: 'rgba(255,255,255,0.1)',
-                    color: 'rgba(255,255,255,0.6)',
-                    background: 'rgba(255,255,255,0.04)',
-                  }}
+                  onClick={() => setRole(item)}
+                  className={`rounded-2xl border px-4 py-3 text-left text-sm transition-all ${
+                    role === item
+                      ? 'border-white/25 bg-white/12 text-white'
+                      : 'border-white/10 bg-white/6 text-white/60'
+                  }`}
                 >
-                  返回
+                  <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-lg bg-white/10 text-xs font-black">
+                    {ROLE_CONFIG[item].icon}
+                  </span>
+                  {ROLE_CONFIG[item].label}
                 </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="flex-1 py-3 rounded-full font-semibold text-dark-900 bg-white hover:bg-white/90 transition-all duration-300 disabled:opacity-40 shadow-[0_4px_20px_rgba(255,255,255,0.15)]"
-                >
-                  {loading ? '註冊中...' : '建立帳號'}
-                </button>
-              </div>
-            </form>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-medium text-white/70">姓名</label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className="input-field !border-white/12 !bg-white/8 !text-white placeholder:!text-white/25"
+              placeholder="王老師"
+            />
+          </div>
+          <div>
+            <label className="mb-2 block text-sm font-medium text-white/70">Email</label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              className="input-field !border-white/12 !bg-white/8 !text-white placeholder:!text-white/25"
+              placeholder="name@school.tw"
+            />
+          </div>
+          <div>
+            <label className="mb-2 block text-sm font-medium text-white/70">密碼</label>
+            <input
+              type="password"
+              minLength={8}
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className="input-field !border-white/12 !bg-white/8 !text-white placeholder:!text-white/25"
+              placeholder="至少 8 碼"
+            />
+          </div>
+
+          {error && (
+            <p className="rounded-2xl bg-danger-400/10 px-4 py-3 text-sm text-danger-400">
+              {error}
+            </p>
           )}
 
-          <div className="mt-7 text-center">
-            <p className="text-sm" style={{ color: 'rgba(255,255,255,0.35)' }}>
-              已有帳號？{' '}
-              <Link href="/auth/login" className="font-semibold transition-colors hover:text-white/70" style={{ color: 'rgba(255,255,255,0.55)' }}>
-                登入
-              </Link>
-            </p>
-          </div>
-        </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-full bg-white px-5 py-3.5 text-sm font-semibold text-dark-900 disabled:opacity-40"
+          >
+            {loading ? '建立帳號中...' : isLiveMode() ? '建立帳號' : '前往 Demo Access'}
+          </button>
+        </form>
+
+        <p className="mt-6 text-center text-sm text-white/45">
+          已有帳號？{' '}
+          <Link href="/auth/login" className="text-white/70 underline underline-offset-4">
+            登入
+          </Link>
+        </p>
       </div>
     </div>
   );

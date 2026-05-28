@@ -1,12 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { CATEGORY_CONFIG } from '@/lib/constants';
-import { getSlotAvailability } from '@/lib/types';
-import type { NearbyArtisan, ArtisanCategory, TimeSlot } from '@/lib/types';
-import StatusBadge from '@/components/shared/StatusBadge';
 import { useMemo } from 'react';
-import { useDemoData } from '@/lib/demo-store';
+import { CATEGORY_CONFIG } from '@/lib/constants';
+import { useAppData } from '@/lib/app-store';
+import { getSlotAvailability } from '@/lib/types';
+import type {
+  ArtisanCategory,
+  NearbyArtisan,
+  TimeSlot,
+} from '@/lib/types';
+import StatusBadge from '@/components/shared/StatusBadge';
 
 interface ArtisanCardCarouselProps {
   artisans: NearbyArtisan[];
@@ -19,20 +23,20 @@ export default function ArtisanCardCarousel({
   selectedArtisanId,
   onCardClick,
 }: ArtisanCardCarouselProps) {
-  const demo = useDemoData();
+  const app = useAppData();
   const slotsMap = useMemo<Record<string, TimeSlot[]>>(() => {
     const grouped: Record<string, TimeSlot[]> = {};
     artisans.forEach((artisan) => {
-      grouped[artisan.id] = demo.getSlotsForArtisan(artisan.id);
+      grouped[artisan.id] = app.getSlotsForArtisan(artisan.id);
     });
     return grouped;
-  }, [artisans, demo]);
+  }, [app, artisans]);
 
   if (artisans.length === 0) {
     return (
       <div className="p-8 text-center text-dark-700/45">
-        <p className="text-lg mb-2 font-semibold">0</p>
-        <p className="text-sm">附近沒有找到職人，試試放大搜尋範圍</p>
+        <p className="mb-2 text-lg font-semibold">目前沒有符合條件的職人</p>
+        <p className="text-sm">換個類別或移動地圖中心後再試一次。</p>
       </div>
     );
   }
@@ -52,14 +56,11 @@ export default function ArtisanCardCarousel({
             onClick={() => onCardClick?.(artisan)}
             className={`card-premium relative w-[280px] cursor-pointer transition-all duration-350 ${
               isSelected
-                ? 'ring-1 ring-dark-900/15 shadow-lg scale-[1.02]'
+                ? 'scale-[1.02] shadow-lg ring-1 ring-dark-900/15'
                 : 'hover:-translate-y-1'
             }`}
-            style={{
-              animationDelay: `${index * 0.05}s`,
-            }}
+            style={{ animationDelay: `${index * 0.05}s` }}
           >
-            {/* Category color bar — gradient */}
             <div
               className="h-[5px]"
               style={{
@@ -68,8 +69,7 @@ export default function ArtisanCardCarousel({
             />
 
             <div className="p-[18px]">
-              {/* Header row */}
-              <div className="flex items-start gap-3 mb-3.5">
+              <div className="mb-3.5 flex items-start gap-3">
                 <div
                   className="symbol-badge flex-shrink-0"
                   style={{ backgroundColor: config.bgColor }}
@@ -78,54 +78,53 @@ export default function ArtisanCardCarousel({
                     <img
                       src={artisan.photo_url}
                       alt={artisan.artisan_name}
-                      className="w-full h-full rounded-[10px] object-cover"
+                      className="h-full w-full rounded-[10px] object-cover"
                     />
                   ) : (
                     config.icon
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h3 className="font-bold text-dark-900 text-[0.95rem] truncate tracking-tight">
+                  <h3 className="truncate text-[0.95rem] font-bold tracking-tight text-dark-900">
                     {artisan.artisan_name}
                   </h3>
-                  <p
-                    className="text-xs font-semibold truncate"
-                    style={{ color: config.color }}
-                  >
+                  <p className="truncate text-xs font-semibold" style={{ color: config.color }}>
                     {artisan.title}
                   </p>
                 </div>
               </div>
 
-              {/* Distance & status */}
               <div className="flex items-center justify-between">
-                <span className="text-xs text-dark-700/45 font-medium">
+                <span className="text-xs font-medium text-dark-700/45">
                   {artisan.dist_meters < 1000
                     ? `${Math.round(artisan.dist_meters)}m`
                     : `${(artisan.dist_meters / 1000).toFixed(1)}km`}
                 </span>
-
                 {availability && <StatusBadge availability={availability} showCount={false} />}
               </div>
 
-              {/* Next available slot */}
+              <div className="mt-3 grid gap-1 text-xs text-dark-700/50">
+                <p>適齡：{artisan.age_range || '不限'}</p>
+                <p>容量：最多 {artisan.max_group_size} 人</p>
+                <p>{artisan.requires_parent_consent ? '需家長同意' : '無需另附家長同意'}</p>
+              </div>
+
               {nextSlot && (
-                <div className="mt-3 pt-3 border-t border-surface-200/60">
+                <div className="mt-3 border-t border-surface-200/60 pt-3">
                   <p className="text-xs text-dark-700/50">
-                    最近可預約：{nextSlot.date} {nextSlot.start_time.slice(0, 5)}
+                    最早可約 {nextSlot.date} {nextSlot.start_time.slice(0, 5)}
                   </p>
                 </div>
               )}
 
-              {/* CTA */}
               <Link
                 href={`/artisan/${artisan.id}`}
-                className="mt-3.5 block text-center py-2.5 rounded-full text-sm font-semibold transition-all duration-250 hover:opacity-85"
+                className="mt-3.5 block rounded-full py-2.5 text-center text-sm font-semibold transition-all duration-250 hover:opacity-85"
                 style={{
                   background: `${config.color}0F`,
                   color: config.color,
                 }}
-                onClick={(e) => e.stopPropagation()}
+                onClick={(event) => event.stopPropagation()}
               >
                 查看詳情
               </Link>

@@ -1,20 +1,21 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+import { getLoginHref } from '@/lib/app-mode';
 import { useUser } from '@/hooks/useUser';
-import { useDemoData } from '@/lib/demo-store';
+import { useAppData } from '@/lib/app-store';
 
 export default function BookingPage() {
   const router = useRouter();
   const params = useParams<{ slotId: string }>();
   const { user, profile } = useUser();
-  const demo = useDemoData();
+  const app = useAppData();
 
-  const slot = demo.state.slots.find((item) => item.id === params.slotId) ?? null;
-  const artisan = slot ? demo.getArtisan(slot.artisan_id) : null;
-  const artisanProfile = artisan ? demo.getProfile(artisan.user_id) : null;
+  const slot = app.state.slots.find((item) => item.id === params.slotId) ?? null;
+  const artisan = slot ? app.getArtisan(slot.artisan_id) : null;
+  const artisanProfile = artisan ? app.getProfile(artisan.user_id) : null;
   const remaining = slot ? Math.max(0, slot.max_capacity - slot.booked_count) : 0;
 
   const [submitting, setSubmitting] = useState(false);
@@ -45,10 +46,10 @@ export default function BookingPage() {
 
   const slotLabel = useMemo(() => {
     if (!slot) return '';
-    return `${slot.date} ・ ${slot.start_time.slice(0, 5)}-${slot.end_time.slice(0, 5)}`;
+    return `${slot.date} ${slot.start_time.slice(0, 5)}-${slot.end_time.slice(0, 5)}`;
   }, [slot]);
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!user || !slot) return;
 
@@ -56,18 +57,20 @@ export default function BookingPage() {
     setError('');
 
     try {
-      demo.addBooking({
-        slot_id: slot.id,
-        user_id: user.id,
-        attendee_name: form.attendee_name.trim(),
-        contact: form.contact.trim(),
-        group_size: form.group_size,
-        grade: form.grade.trim() || null,
-        course_topic: form.course_topic.trim() || null,
-      });
+      await Promise.resolve(
+        app.addBooking({
+          slot_id: slot.id,
+          user_id: user.id,
+          attendee_name: form.attendee_name.trim(),
+          contact: form.contact.trim(),
+          group_size: form.group_size,
+          grade: form.grade.trim() || null,
+          course_topic: form.course_topic.trim() || null,
+        })
+      );
       setSuccess(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '報名失敗，請稍後再試');
+      setError(err instanceof Error ? err.message : '預約失敗，請稍後再試。');
     } finally {
       setSubmitting(false);
     }
@@ -75,13 +78,13 @@ export default function BookingPage() {
 
   if (!slot || !artisan || !artisanProfile) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-surface-50 px-4">
-        <div className="glass-card p-10 max-w-md w-full text-center animate-scale-in" style={{ cursor: 'default' }}>
+      <div className="flex min-h-screen items-center justify-center bg-surface-50 px-4">
+        <div className="glass-card w-full max-w-md p-10 text-center animate-scale-in" style={{ cursor: 'default' }}>
           <div className="brand-mark mx-auto mb-5 h-12 w-12 text-base">P</div>
-          <h1 className="text-xl font-bold text-dark-900 mb-2 tracking-tight">找不到此時段</h1>
-          <p className="text-dark-700/55 mb-8">這筆 demo 時段可能已被移除或停用。</p>
+          <h1 className="mb-2 text-xl font-bold tracking-tight text-dark-900">找不到這個時段</h1>
+          <p className="mb-8 text-dark-700/55">該時段可能已被移除或不再開放預約。</p>
           <Link href="/map" className="btn-primary">
-            返回地圖
+            回到地圖
           </Link>
         </div>
       </div>
@@ -90,17 +93,20 @@ export default function BookingPage() {
 
   if (!user || !profile) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-mesh px-4">
-        <div className="glass-card p-10 max-w-md w-full text-center animate-scale-in" style={{ cursor: 'default' }}>
+      <div className="bg-gradient-mesh flex min-h-screen items-center justify-center px-4">
+        <div className="glass-card w-full max-w-md p-10 text-center animate-scale-in" style={{ cursor: 'default' }}>
           <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl border border-dark-900/6 bg-white/78 text-sm font-bold text-dark-900 shadow-sm">
             ID
           </div>
-          <h1 className="text-xl font-bold text-dark-900 mb-2 tracking-tight">請先選擇 Demo 身份</h1>
-          <p className="text-dark-700/55 mb-8">
-            報名參訪需要一個本機身份，方便後台顯示申請者資料。
+          <h1 className="mb-2 text-xl font-bold tracking-tight text-dark-900">先登入再預約</h1>
+          <p className="mb-8 text-dark-700/55">
+            預約需要綁定身份，才能讓後續確認、通知與回饋流程可追蹤。
           </p>
-          <Link href={`/auth/login?redirect=/booking/${slot.id}`} className="btn-primary w-full block text-center">
-            前往 Demo 登入
+          <Link
+            href={`${getLoginHref()}?redirect=/booking/${slot.id}`}
+            className="btn-primary block w-full text-center"
+          >
+            前往登入
           </Link>
         </div>
       </div>
@@ -109,43 +115,49 @@ export default function BookingPage() {
 
   if (success) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-mesh px-4">
-        <div className="glass-card p-10 max-w-md w-full text-center animate-scale-in" style={{ cursor: 'default' }}>
-          {/* Celebration animation */}
-          <div className="relative mx-auto mb-6 w-16 h-16">
-            {/* Expanding rings */}
+      <div className="bg-gradient-mesh flex min-h-screen items-center justify-center px-4">
+        <div className="glass-card w-full max-w-md p-10 text-center animate-scale-in" style={{ cursor: 'default' }}>
+          <div className="relative mx-auto mb-6 h-16 w-16">
             <div
               className="absolute inset-0 rounded-full border-2 border-success-500/50"
               style={{ animation: 'celebration-ring 1.5s ease-out infinite' }}
             />
             <div
               className="absolute inset-0 rounded-full border-2 border-success-500/30"
-              style={{ animation: 'celebration-ring 1.5s ease-out infinite', animationDelay: '0.3s' }}
+              style={{
+                animation: 'celebration-ring 1.5s ease-out infinite',
+                animationDelay: '0.3s',
+              }}
             />
-            {/* Check icon */}
-            <div className="relative w-16 h-16 rounded-full bg-success-500 flex items-center justify-center shadow-glow-primary animate-count-pop">
+            <div className="shadow-glow-primary animate-count-pop relative flex h-16 w-16 items-center justify-center rounded-full bg-success-500">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M6 12.4L10.1 16.5L18 8.5" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                <path
+                  d="M6 12.4L10.1 16.5L18 8.5"
+                  stroke="white"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
               </svg>
             </div>
           </div>
 
-          <h1 className="text-2xl font-bold text-dark-900 mb-2 tracking-tight">報名成功</h1>
-          <p className="text-dark-700/55 mb-2">
-            已送出申請給 <strong>{artisanProfile.name}</strong>
+          <h1 className="mb-2 text-2xl font-bold tracking-tight text-dark-900">預約已送出</h1>
+          <p className="mb-2 text-dark-700/55">
+            已將預約送到 <strong>{artisanProfile.name}</strong>
           </p>
-          <div className="inline-block px-5 py-2 rounded-full bg-warning-500/10 text-warning-600 text-sm font-semibold mb-8">
-            待職人確認
+          <div className="mb-8 inline-block rounded-full bg-warning-500/10 px-5 py-2 text-sm font-semibold text-warning-600">
+            等待職人確認
           </div>
-          <p className="text-xs text-dark-700/35 mb-8">
-            Demo 通知已寫入本機後台，你可以到職人後台確認這筆預約。
+          <p className="mb-8 text-xs text-dark-700/35">
+            後續狀態會同步出現在工作台與通知列表中。
           </p>
           <div className="flex gap-3">
             <Link href="/dashboard" className="btn-secondary flex-1 text-center">
-              看後台
+              查看工作台
             </Link>
             <Link href={`/artisan/${artisan.id}`} className="btn-primary flex-1 text-center">
-              回詳情
+              回到職人頁
             </Link>
           </div>
         </div>
@@ -154,44 +166,55 @@ export default function BookingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-mesh">
-      <header className="px-5 pt-5 pb-3 flex items-center gap-3">
+    <div className="bg-gradient-mesh min-h-screen">
+      <header className="flex items-center gap-3 px-5 pb-3 pt-5">
         <button
           onClick={() => router.back()}
-          className="w-11 h-11 rounded-full bg-white/82 backdrop-blur-xl flex items-center justify-center shadow-sm hover:shadow-md transition-all duration-300"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/82 shadow-sm backdrop-blur-xl transition-all duration-300 hover:shadow-md"
           aria-label="返回"
         >
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-            <path d="M12.5 15L7.5 10L12.5 5" stroke="#1E293B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            <path
+              d="M12.5 15L7.5 10L12.5 5"
+              stroke="#1E293B"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
         </button>
-        <h1 className="text-xl font-bold text-dark-900 tracking-tight">報名參訪</h1>
+        <h1 className="text-xl font-bold tracking-tight text-dark-900">預約時段</h1>
       </header>
 
-      <div className="px-5 max-w-lg mx-auto pb-10">
-        {/* Slot info card */}
-        <div className="glass-card p-6 mb-8 animate-fade-in-up" style={{ cursor: 'default' }}>
-          <div className="flex items-center gap-3.5 mb-3">
+      <div className="mx-auto max-w-lg px-5 pb-10">
+        <div className="glass-card animate-fade-in-up mb-8 p-6" style={{ cursor: 'default' }}>
+          <div className="mb-3 flex items-center gap-3.5">
             <div className="grid h-12 w-12 place-items-center rounded-xl bg-primary-100 text-xs font-bold text-primary-700">
               時段
             </div>
             <div>
-              <p className="font-bold text-dark-900 tracking-tight">{artisanProfile.name}</p>
+              <p className="font-bold tracking-tight text-dark-900">{artisanProfile.name}</p>
               <p className="text-sm text-dark-700/55">{slotLabel}</p>
             </div>
           </div>
           <p className="text-sm text-dark-700/45">
-            剩餘名額：
-            <span className={remaining <= 2 ? 'text-warning-600 font-semibold' : 'text-success-600 font-semibold'}>
-              {remaining} 位
+            尚可報名{' '}
+            <span
+              className={
+                remaining <= 2
+                  ? 'font-semibold text-warning-600'
+                  : 'font-semibold text-success-600'
+              }
+            >
+              {remaining} 人
             </span>
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6 animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
+        <form onSubmit={handleSubmit} className="animate-fade-in-up space-y-6" style={{ animationDelay: '0.1s' }}>
           <div>
-            <label className="block text-sm font-semibold text-dark-900 mb-2">
-              姓名 <span className="text-danger-500">*</span>
+            <label className="mb-2 block text-sm font-semibold text-dark-900">
+              聯絡人姓名 <span className="text-danger-500">*</span>
             </label>
             <input
               type="text"
@@ -199,12 +222,12 @@ export default function BookingPage() {
               value={form.attendee_name}
               onChange={(event) => setForm({ ...form, attendee_name: event.target.value })}
               className="input-field"
-              placeholder="你的姓名"
+              placeholder="輸入聯絡人姓名"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-dark-900 mb-2">
+            <label className="mb-2 block text-sm font-semibold text-dark-900">
               聯絡方式 <span className="text-danger-500">*</span>
             </label>
             <input
@@ -213,41 +236,45 @@ export default function BookingPage() {
               value={form.contact}
               onChange={(event) => setForm({ ...form, contact: event.target.value })}
               className="input-field"
-              placeholder="電話或 Email"
+              placeholder="手機或 Email"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-dark-900 mb-2">
-              參訪人數 <span className="text-danger-500">*</span>
+            <label className="mb-2 block text-sm font-semibold text-dark-900">
+              參與人數 <span className="text-danger-500">*</span>
             </label>
             <div className="flex items-center gap-4">
               <button
                 type="button"
                 onClick={() => setForm({ ...form, group_size: Math.max(1, form.group_size - 1) })}
-                className="w-11 h-11 rounded-full bg-surface-100 flex items-center justify-center text-lg font-bold text-dark-700 hover:bg-surface-200 transition-colors duration-200"
-                aria-label="減少人數"
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-100 text-lg font-bold text-dark-700 transition-colors duration-200 hover:bg-surface-200"
+                aria-label="減少參與人數"
               >
-                −
+                -
               </button>
-              <span className="text-3xl font-bold text-dark-900 w-12 text-center tracking-tight">{form.group_size}</span>
+              <span className="w-12 text-center text-3xl font-bold tracking-tight text-dark-900">
+                {form.group_size}
+              </span>
               <button
                 type="button"
-                onClick={() => setForm({ ...form, group_size: Math.min(remaining, form.group_size + 1) })}
-                className="w-11 h-11 rounded-full bg-surface-100 flex items-center justify-center text-lg font-bold text-dark-700 hover:bg-surface-200 transition-colors duration-200"
-                aria-label="增加人數"
+                onClick={() =>
+                  setForm({ ...form, group_size: Math.min(remaining, form.group_size + 1) })
+                }
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-100 text-lg font-bold text-dark-700 transition-colors duration-200 hover:bg-surface-200"
+                aria-label="增加參與人數"
               >
                 +
               </button>
-              <span className="text-sm text-dark-700/35 ml-2">/ 最多 {remaining} 人</span>
+              <span className="ml-2 text-sm text-dark-700/35">上限 {remaining} 人</span>
             </div>
           </div>
 
-          {profile.role === 'teacher' && (
+          {profile.role === 'teacher' || profile.role === 'school_admin' ? (
             <>
               <div>
-                <label className="block text-sm font-semibold text-dark-900 mb-2">
-                  年級 / 班級
+                <label className="mb-2 block text-sm font-semibold text-dark-900">
+                  班級 / 年級
                 </label>
                 <input
                   type="text"
@@ -258,19 +285,19 @@ export default function BookingPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-dark-900 mb-2">
-                  希望連結的課程主題（選填）
+                <label className="mb-2 block text-sm font-semibold text-dark-900">
+                  參訪主題
                 </label>
                 <input
                   type="text"
                   value={form.course_topic}
                   onChange={(event) => setForm({ ...form, course_topic: event.target.value })}
                   className="input-field"
-                  placeholder="例如：生涯規劃、職業探索"
+                  placeholder="例如：工藝與地方文化"
                 />
               </div>
             </>
-          )}
+          ) : null}
 
           {error && (
             <div className="rounded-2xl border border-danger-400/25 bg-danger-400/8 px-5 py-3.5 text-sm font-medium text-danger-600">
@@ -281,18 +308,9 @@ export default function BookingPage() {
           <button
             type="submit"
             disabled={submitting || remaining <= 0}
-            className="btn-primary w-full !py-4 text-base disabled:opacity-40 disabled:cursor-not-allowed"
+            className="btn-primary w-full !py-4 text-base disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {submitting ? (
-              <span className="flex items-center gap-2">
-                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                送出中...
-              </span>
-            ) : remaining <= 0 ? (
-              '此時段已額滿'
-            ) : (
-              '確認報名'
-            )}
+            {submitting ? '送出中...' : remaining <= 0 ? '此時段已額滿' : '送出預約'}
           </button>
         </form>
       </div>

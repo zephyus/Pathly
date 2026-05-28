@@ -1,181 +1,131 @@
--- ============================================
--- Pathly 職涯地圖 — Seed Data
--- 高雄市苓雅區 & 鹽埕區的 10 位職人
--- ============================================
+-- Pathly pilot seed
+-- Replace the UUIDs below with auth.users IDs created in your Supabase project.
 
--- 注意：需要先手動建立對應的 auth.users
--- 這裡的 seed data 使用固定 UUID 方便測試
--- 實際使用時，透過 Supabase Auth 註冊後自動建立 profiles
+insert into public.organizations (id, name, code, city, contact_email, contact_phone)
+values
+  ('org-lingya-jh', '高雄市苓雅國中', 'LYJH', '高雄市', 'career@lingya-jh.example.tw', '07-123-4567')
+on conflict (id) do update
+set
+  name = excluded.name,
+  code = excluded.code,
+  city = excluded.city,
+  contact_email = excluded.contact_email,
+  contact_phone = excluded.contact_phone;
 
--- 職人 Profiles（模擬已存在的 auth users）
-INSERT INTO public.profiles (id, email, name, role, phone) VALUES
-  ('a1000001-0000-0000-0000-000000000001', 'chen.woodcraft@example.com', '陳木匠', 'artisan', '0912-345-001'),
-  ('a1000001-0000-0000-0000-000000000002', 'lin.bakery@example.com', '林麵包師', 'artisan', '0912-345-002'),
-  ('a1000001-0000-0000-0000-000000000003', 'wang.developer@example.com', '王工程師', 'artisan', '0912-345-003'),
-  ('a1000001-0000-0000-0000-000000000004', 'zhang.painter@example.com', '張畫家', 'artisan', '0912-345-004'),
-  ('a1000001-0000-0000-0000-000000000005', 'li.tutor@example.com', '李老師', 'artisan', '0912-345-005'),
-  ('a1000001-0000-0000-0000-000000000006', 'huang.barista@example.com', '黃咖啡師', 'artisan', '0912-345-006'),
-  ('a1000001-0000-0000-0000-000000000007', 'wu.metalwork@example.com', '吳鐵匠', 'artisan', '0912-345-007'),
-  ('a1000001-0000-0000-0000-000000000008', 'xu.photographer@example.com', '許攝影師', 'artisan', '0912-345-008'),
-  ('a1000001-0000-0000-0000-000000000009', 'cai.florist@example.com', '蔡花藝師', 'artisan', '0912-345-009'),
-  ('a1000001-0000-0000-0000-000000000010', 'yang.mechanic@example.com', '楊修車師', 'artisan', '0912-345-010')
-ON CONFLICT (id) DO NOTHING;
+-- Example profile rows. These UUIDs must exist in auth.users.
+insert into public.profiles (id, email, name, role, phone, organization_id)
+values
+  ('11111111-1111-1111-1111-111111111111', 'teacher.demo@example.com', '王老師', 'teacher', '0912-999-001', 'org-lingya-jh'),
+  ('22222222-2222-2222-2222-222222222222', 'artisan.chen@example.com', '陳木工', 'artisan', '0912-345-001', null),
+  ('33333333-3333-3333-3333-333333333333', 'ops.demo@example.com', '平台營運', 'staff_admin', '0912-999-002', null)
+on conflict (id) do update
+set
+  email = excluded.email,
+  name = excluded.name,
+  role = excluded.role,
+  phone = excluded.phone,
+  organization_id = excluded.organization_id;
 
--- 示範用老師和學生
-INSERT INTO public.profiles (id, email, name, role, phone) VALUES
-  ('b2000001-0000-0000-0000-000000000001', 'teacher.demo@example.com', '王老師', 'teacher', '0912-999-001'),
-  ('b2000001-0000-0000-0000-000000000002', 'student.demo@example.com', '小明', 'student', NULL)
-ON CONFLICT (id) DO NOTHING;
+insert into public.organization_members (id, organization_id, profile_id, role, title)
+values
+  ('member-teacher', 'org-lingya-jh', '11111111-1111-1111-1111-111111111111', 'teacher', '生涯探索老師')
+on conflict (id) do update
+set
+  organization_id = excluded.organization_id,
+  profile_id = excluded.profile_id,
+  role = excluded.role,
+  title = excluded.title;
 
--- 職人資料
-INSERT INTO public.artisan_profiles (id, user_id, title, category, bio, address, location, tags, years_experience, verified) VALUES
+insert into public.artisan_profiles (
+  id,
+  user_id,
+  title,
+  category,
+  bio,
+  address,
+  location,
+  lat,
+  lng,
+  tags,
+  years_experience,
+  verified,
+  verification_status,
+  age_range,
+  safety_notes,
+  accepts_group_booking,
+  requires_parent_consent,
+  max_group_size
+)
+values
   (
-    'c3000001-0000-0000-0000-000000000001',
-    'a1000001-0000-0000-0000-000000000001',
-    '木工藝術家',
+    'art-chen',
+    '22222222-2222-2222-2222-222222222222',
+    '木工體驗設計師',
     'craft',
-    '我從小跟著阿公學做木工，現在自己開了一間小工作室。最喜歡看到學生第一次拿到刨刀時驚喜的表情！歡迎來玩，我會教你做一個小木盒帶回家。',
+    '擅長把木作、地方材料與職涯探索結合成國中班級可理解的參訪課程。',
     '高雄市鹽埕區大勇路 64 號',
-    ST_Point(120.2815, 22.6225)::geography,
-    ARRAY['親子友善', '提供材料', '可拍照'],
+    st_point(120.2815, 22.6225)::geography,
+    22.6225,
+    120.2815,
+    array['可接待班級', '可動手體驗', '需家長同意'],
     15,
-    true
-  ),
-  (
-    'c3000001-0000-0000-0000-000000000002',
-    'a1000001-0000-0000-0000-000000000002',
-    '烘焙師傅',
-    'food',
-    '在鹽埕區開了 10 年的麵包店。我相信做麵包跟做人一樣，要有耐心。來我的店裡，你可以親手揉麵團，感受麵粉變成麵包的魔法！',
-    '高雄市鹽埕區五福四路 234 號',
-    ST_Point(120.2845, 22.6198)::geography,
-    ARRAY['親子友善', '可問答', '提供材料'],
-    10,
-    true
-  ),
-  (
-    'c3000001-0000-0000-0000-000000000003',
-    'a1000001-0000-0000-0000-000000000003',
-    '軟體工程師',
-    'tech',
-    '在高雄的軟體公司工作 8 年，專長是做網站和手機 App。如果你對寫程式有興趣，我可以帶你看看工程師每天在做什麼，一起寫一個小遊戲！',
-    '高雄市苓雅區中正一路 120 號',
-    ST_Point(120.3102, 22.6278)::geography,
-    ARRAY['可問答', '中文', '英文'],
-    8,
-    true
-  ),
-  (
-    'c3000001-0000-0000-0000-000000000004',
-    'a1000001-0000-0000-0000-000000000004',
-    '水彩畫家',
-    'art',
-    '駁二藝術特區的駐村藝術家。畫了 20 年的水彩，最愛畫高雄的港口和老房子。來我的工作室，我們一起畫一張屬於你的高雄風景！',
-    '高雄市鹽埕區大義街 2 號（駁二）',
-    ST_Point(120.2802, 22.6193)::geography,
-    ARRAY['可問答', '可拍照', '親子友善'],
-    20,
-    true
-  ),
-  (
-    'c3000001-0000-0000-0000-000000000005',
-    'a1000001-0000-0000-0000-000000000005',
-    '自學教育工作者',
-    'education',
-    '做了 12 年的實驗教育，相信每個孩子都有自己的學習節奏。我可以分享不同的教育方式，也歡迎老師來交流怎麼讓課堂更有趣！',
-    '高雄市苓雅區光華一路 148 號',
-    ST_Point(120.3156, 22.6312)::geography,
-    ARRAY['可問答', '中文', '台語'],
-    12,
-    true
-  ),
-  (
-    'c3000001-0000-0000-0000-000000000006',
-    'a1000001-0000-0000-0000-000000000006',
-    '精品咖啡師',
-    'food',
-    '從一杯拿鐵開始愛上咖啡，現在自己烘豆、自己開店。想知道一杯好咖啡是怎麼來的嗎？從產地到杯子，我帶你走一遍！（國中生可以喝無咖啡因的 😊）',
-    '高雄市苓雅區四維三路 96 號',
-    ST_Point(120.3089, 22.6255)::geography,
-    ARRAY['可問答', '可拍照', '無障礙'],
-    6,
-    true
-  ),
-  (
-    'c3000001-0000-0000-0000-000000000007',
-    'a1000001-0000-0000-0000-000000000007',
-    '金屬工藝師',
-    'craft',
-    '專做手工金屬飾品和生活器具。金屬看起來冷冰冰的，但經過你的手，它會變成獨一無二的作品。來體驗敲打金屬的療癒感吧！',
-    '高雄市鹽埕區大公路 38 號',
-    ST_Point(120.2798, 22.6210)::geography,
-    ARRAY['提供材料', '可拍照'],
-    9,
-    true
-  ),
-  (
-    'c3000001-0000-0000-0000-000000000008',
-    'a1000001-0000-0000-0000-000000000008',
-    '紀實攝影師',
-    'art',
-    '用相機記錄高雄的故事已經 15 年了。攝影不只是按快門，更是學會觀察世界。帶上你的手機就好，我教你用手機也能拍出好照片！',
-    '高雄市苓雅區青年二路 75 號',
-    ST_Point(120.3125, 22.6235)::geography,
-    ARRAY['可問答', '可拍照', '中文', '英文'],
-    15,
-    true
-  ),
-  (
-    'c3000001-0000-0000-0000-000000000009',
-    'a1000001-0000-0000-0000-000000000009',
-    '花藝設計師',
-    'service',
-    '開花店 7 年，每天跟花草打交道。花不只是漂亮而已，它可以傳遞心意。來學做一束花，送給你最想感謝的人吧！',
-    '高雄市苓雅區林泉街 48 號',
-    ST_Point(120.3178, 22.6290)::geography,
-    ARRAY['親子友善', '提供材料', '可拍照'],
-    7,
-    true
-  ),
-  (
-    'c3000001-0000-0000-0000-000000000010',
-    'a1000001-0000-0000-0000-000000000010',
-    '汽車維修技師',
-    'service',
-    '修車修了 18 年，什麼車都拆過。很多人覺得修車很髒，但其實修車師傅就像車子的醫生。來看看我怎麼幫車子「看病」吧！',
-    '高雄市苓雅區建國一路 256 號',
-    ST_Point(120.3068, 22.6345)::geography,
-    ARRAY['可問答', '台語', '中文'],
-    18,
-    true
-  );
+    true,
+    'approved',
+    '國中',
+    '進入工具區需穿包鞋，現場提供護目鏡與雨備教室。',
+    true,
+    true,
+    18
+  )
+on conflict (id) do update
+set
+  user_id = excluded.user_id,
+  title = excluded.title,
+  category = excluded.category,
+  bio = excluded.bio,
+  address = excluded.address,
+  location = excluded.location,
+  lat = excluded.lat,
+  lng = excluded.lng,
+  tags = excluded.tags,
+  years_experience = excluded.years_experience,
+  verified = excluded.verified,
+  verification_status = excluded.verification_status,
+  age_range = excluded.age_range,
+  safety_notes = excluded.safety_notes,
+  accepts_group_booking = excluded.accepts_group_booking,
+  requires_parent_consent = excluded.requires_parent_consent,
+  max_group_size = excluded.max_group_size;
 
--- 開放時段（未來兩週的時段）
-INSERT INTO public.time_slots (artisan_id, date, start_time, end_time, max_capacity, booked_count, is_active) VALUES
-  -- 陳木匠
-  ('c3000001-0000-0000-0000-000000000001', CURRENT_DATE + INTERVAL '3 days', '09:00', '11:00', 8, 3, true),
-  ('c3000001-0000-0000-0000-000000000001', CURRENT_DATE + INTERVAL '5 days', '14:00', '16:00', 8, 0, true),
-  ('c3000001-0000-0000-0000-000000000001', CURRENT_DATE + INTERVAL '10 days', '09:00', '11:00', 8, 6, true),
-  -- 林麵包師
-  ('c3000001-0000-0000-0000-000000000002', CURRENT_DATE + INTERVAL '2 days', '08:00', '10:00', 6, 2, true),
-  ('c3000001-0000-0000-0000-000000000002', CURRENT_DATE + INTERVAL '7 days', '08:00', '10:00', 6, 5, true),
-  -- 王工程師
-  ('c3000001-0000-0000-0000-000000000003', CURRENT_DATE + INTERVAL '4 days', '13:00', '15:00', 10, 1, true),
-  ('c3000001-0000-0000-0000-000000000003', CURRENT_DATE + INTERVAL '8 days', '13:00', '15:00', 10, 0, true),
-  -- 張畫家
-  ('c3000001-0000-0000-0000-000000000004', CURRENT_DATE + INTERVAL '3 days', '10:00', '12:00', 6, 4, true),
-  ('c3000001-0000-0000-0000-000000000004', CURRENT_DATE + INTERVAL '6 days', '14:00', '16:00', 6, 0, true),
-  -- 李老師
-  ('c3000001-0000-0000-0000-000000000005', CURRENT_DATE + INTERVAL '5 days', '10:00', '12:00', 15, 3, true),
-  -- 黃咖啡師
-  ('c3000001-0000-0000-0000-000000000006', CURRENT_DATE + INTERVAL '2 days', '14:00', '16:00', 4, 3, true),
-  ('c3000001-0000-0000-0000-000000000006', CURRENT_DATE + INTERVAL '9 days', '14:00', '16:00', 4, 0, true),
-  -- 吳鐵匠
-  ('c3000001-0000-0000-0000-000000000007', CURRENT_DATE + INTERVAL '4 days', '09:00', '11:00', 5, 5, true),
-  ('c3000001-0000-0000-0000-000000000007', CURRENT_DATE + INTERVAL '11 days', '09:00', '11:00', 5, 0, true),
-  -- 許攝影師
-  ('c3000001-0000-0000-0000-000000000008', CURRENT_DATE + INTERVAL '3 days', '15:00', '17:00', 8, 2, true),
-  -- 蔡花藝師
-  ('c3000001-0000-0000-0000-000000000009', CURRENT_DATE + INTERVAL '6 days', '10:00', '12:00', 6, 1, true),
-  -- 楊修車師
-  ('c3000001-0000-0000-0000-000000000010', CURRENT_DATE + INTERVAL '7 days', '09:00', '11:00', 4, 0, true);
+insert into public.artisan_verifications (id, artisan_id, status, reviewer_id, note)
+values
+  ('verification-art-chen', 'art-chen', 'approved', '33333333-3333-3333-3333-333333333333', 'Initial pilot approval')
+on conflict (id) do update
+set
+  artisan_id = excluded.artisan_id,
+  status = excluded.status,
+  reviewer_id = excluded.reviewer_id,
+  note = excluded.note;
+
+insert into public.time_slots (
+  id,
+  artisan_id,
+  date,
+  start_time,
+  end_time,
+  max_capacity,
+  booked_count,
+  is_active
+)
+values
+  ('slot-chen-1', 'art-chen', current_date + interval '5 day', '09:00', '11:00', 18, 0, true),
+  ('slot-chen-2', 'art-chen', current_date + interval '9 day', '14:00', '16:00', 18, 0, true)
+on conflict (id) do update
+set
+  artisan_id = excluded.artisan_id,
+  date = excluded.date,
+  start_time = excluded.start_time,
+  end_time = excluded.end_time,
+  max_capacity = excluded.max_capacity,
+  booked_count = excluded.booked_count,
+  is_active = excluded.is_active;

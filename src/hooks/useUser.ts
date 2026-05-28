@@ -1,7 +1,7 @@
 'use client';
 
-import { useDemoSession } from '@/lib/demo-store';
+import { useAppSession } from '@/lib/app-store';
 
 export function useUser() {
-  return useDemoSession();
+  return useAppSession();
 }

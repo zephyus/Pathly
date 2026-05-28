@@ -22,4 +22,5 @@ run([
   '--test',
   '.test-build/tests/demo-data.test.js',
   '.test-build/tests/demo-store.test.js',
+  '.test-build/tests/pilot-workflows.test.js',
 ]);
