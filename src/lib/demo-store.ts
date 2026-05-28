@@ -5,6 +5,7 @@ import {
   cloneDemoState,
   createDemoState,
   DEMO_ROLE_PROFILE_IDS,
+  demoDate,
   getArtisan,
   getBookingDetails,
   getNearbyArtisans,
@@ -61,6 +62,128 @@ export interface NewSlotInput {
   max_capacity: number;
 }
 
+export function createBookingMutation(
+  state: DemoState,
+  input: NewBookingInput,
+  timestamp = new Date().toISOString()
+) {
+  const nextState = cloneDemoState(state);
+  const slot = nextState.slots.find((slotItem) => slotItem.id === input.slot_id);
+  if (!slot) throw new Error('找不到這個時段');
+  if (!slot.is_active) throw new Error('這個時段目前沒有開放');
+  if (slot.date < demoDate(0)) throw new Error('這個時段已過期');
+
+  const attendeeName = requiredText(input.attendee_name, '請填寫參訪者姓名');
+  const contact = requiredText(input.contact, '請填寫聯絡方式');
+  const userId = requiredText(input.user_id, '請先選擇 Demo 身份');
+  const groupSize = normalizePositiveInteger(input.group_size, '參訪人數必須是正整數');
+  const remaining = Math.max(0, slot.max_capacity - slot.booked_count);
+  if (groupSize > remaining) throw new Error('剩餘名額不足，請調整人數');
+
+  const booking: Booking = {
+    id: `booking-${Date.parse(timestamp) || Date.now()}`,
+    slot_id: input.slot_id,
+    user_id: userId,
+    attendee_name: attendeeName,
+    contact,
+    group_size: groupSize,
+    grade: optionalText(input.grade),
+    course_topic: optionalText(input.course_topic),
+    status: 'pending',
+    note: null,
+    created_at: timestamp,
+    updated_at: timestamp,
+  };
+
+  slot.booked_count += groupSize;
+  nextState.bookings.unshift(booking);
+  nextState.notifications.unshift(makeNotification(
+    'new_booking',
+    '新的參訪申請',
+    `${attendeeName} 已送出 ${groupSize} 位的參訪申請。`,
+    timestamp
+  ));
+
+  return { nextState, booking };
+}
+
+export function updateBookingStatusMutation(
+  state: DemoState,
+  bookingId: string,
+  status: BookingStatus,
+  note?: string | null,
+  timestamp = new Date().toISOString()
+) {
+  const nextState = cloneDemoState(state);
+  const booking = nextState.bookings.find((item) => item.id === bookingId);
+  if (!booking) return null;
+
+  const previousStatus = booking.status;
+  const slot = nextState.slots.find((slotItem) => slotItem.id === booking.slot_id);
+
+  if (previousStatus === 'rejected' && status !== 'rejected' && slot) {
+    const remaining = Math.max(0, slot.max_capacity - slot.booked_count);
+    if (booking.group_size > remaining) throw new Error('剩餘名額不足，無法恢復這筆預約');
+    slot.booked_count += booking.group_size;
+  }
+
+  if (previousStatus !== 'rejected' && status === 'rejected' && slot) {
+    slot.booked_count = Math.max(0, slot.booked_count - booking.group_size);
+  }
+
+  booking.status = status;
+  booking.note = status === 'rejected' ? optionalText(note) : null;
+  booking.updated_at = timestamp;
+
+  const label = status === 'confirmed' ? '預約已確認' : status === 'rejected' ? '預約已婉拒' : '預約已更新';
+  if (status === 'confirmed' || status === 'rejected') {
+    nextState.notifications.unshift(makeNotification(
+      status === 'confirmed' ? 'booking_confirmed' : 'booking_rejected',
+      label,
+      `${booking.attendee_name} 的參訪狀態已更新。`,
+      timestamp
+    ));
+  }
+
+  return { nextState, booking };
+}
+
+export function createSlotMutation(
+  state: DemoState,
+  input: NewSlotInput,
+  timestamp = new Date().toISOString()
+) {
+  const nextState = cloneDemoState(state);
+  const artisanId = requiredText(input.artisan_id, '找不到職人資料');
+  const artisan = nextState.artisans.find((item) => item.id === artisanId);
+  if (!artisan) throw new Error('找不到職人資料');
+
+  const date = requiredText(input.date, '請選擇日期');
+  if (date < demoDate(0)) throw new Error('不能新增過去日期的時段');
+
+  const startTime = requiredTime(input.start_time, '請填寫開始時間');
+  const endTime = requiredTime(input.end_time, '請填寫結束時間');
+  if (startTime >= endTime) throw new Error('結束時間必須晚於開始時間');
+
+  const maxCapacity = normalizePositiveInteger(input.max_capacity, '最大人數必須是正整數');
+  if (maxCapacity > 50) throw new Error('單一時段最多 50 人');
+
+  const slot: TimeSlot = {
+    id: `slot-${Date.parse(timestamp) || Date.now()}`,
+    artisan_id: artisanId,
+    date,
+    start_time: startTime,
+    end_time: endTime,
+    max_capacity: maxCapacity,
+    booked_count: 0,
+    is_active: true,
+    created_at: timestamp,
+  };
+
+  nextState.slots.push(slot);
+  return { nextState, slot };
+}
+
 export function getDemoStateSnapshot(): DemoState {
   if (typeof window === 'undefined') return createDemoState();
   if (window.__PATHLY_DEMO_STATE__) {
@@ -110,8 +233,10 @@ export function resetDemoState() {
   const state = createDemoState();
   saveDemoStateSnapshot(state);
   clearRememberedBookings();
-  window.localStorage.setItem(SESSION_KEY, DEMO_ROLE_PROFILE_IDS.student);
-  window.localStorage.setItem(ROLE_KEY, 'student');
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(SESSION_KEY, DEMO_ROLE_PROFILE_IDS.student);
+    window.localStorage.setItem(ROLE_KEY, 'student');
+  }
   notifyDemoChange();
   return state;
 }
@@ -162,8 +287,10 @@ export function setDemoRole(
     saveDemoStateSnapshot(state);
   }
 
-  window.localStorage.setItem(ROLE_KEY, role);
-  window.localStorage.setItem(SESSION_KEY, profileId);
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(ROLE_KEY, role);
+    window.localStorage.setItem(SESSION_KEY, profileId);
+  }
   notifyDemoChange();
   return getProfile(state, profileId);
 }
@@ -205,6 +332,7 @@ export function useDemoData() {
   }, []);
 
   useEffect(() => {
+    refresh();
     window.addEventListener('storage', refresh);
     window.addEventListener(CHANGE_EVENT, refresh);
     return () => {
@@ -220,36 +348,8 @@ export function useDemoData() {
   }, []);
 
   const addBooking = useCallback((input: NewBookingInput) => {
-    const nextState = cloneDemoState(getDemoStateSnapshot());
-    const slot = nextState.slots.find((slotItem) => slotItem.id === input.slot_id);
-    if (!slot) throw new Error('找不到這個時段');
-    if (!slot.is_active) throw new Error('這個時段目前沒有開放');
-    const remaining = slot.max_capacity - slot.booked_count;
-    if (input.group_size > remaining) throw new Error('剩餘名額不足，請調整人數');
-
-    const booking: Booking = {
-      id: `booking-${Date.now()}`,
-      slot_id: input.slot_id,
-      user_id: input.user_id,
-      attendee_name: input.attendee_name,
-      contact: input.contact,
-      group_size: input.group_size,
-      grade: input.grade || null,
-      course_topic: input.course_topic || null,
-      status: 'pending',
-      note: null,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-
-    slot.booked_count += input.group_size;
-    nextState.bookings.unshift(booking);
+    const { nextState, booking } = createBookingMutation(getDemoStateSnapshot(), input);
     rememberBooking(booking);
-    nextState.notifications.unshift(makeNotification(
-      'new_booking',
-      '新的參訪申請',
-      `${input.attendee_name} 已送出 ${input.group_size} 位的參訪申請。`
-    ));
     commit(nextState);
     return booking;
   }, [commit]);
@@ -259,47 +359,14 @@ export function useDemoData() {
     status: BookingStatus,
     note?: string | null
   ) => {
-    const nextState = cloneDemoState(getDemoStateSnapshot());
-    const booking = nextState.bookings.find((item) => item.id === bookingId);
-    if (!booking) return;
-
-    const previousStatus = booking.status;
-    booking.status = status;
-    booking.note = status === 'rejected' ? note || null : booking.note;
-    booking.updated_at = new Date().toISOString();
-
-    if (status === 'rejected' && previousStatus !== 'rejected') {
-      const slot = nextState.slots.find((slotItem) => slotItem.id === booking.slot_id);
-      if (slot) slot.booked_count = Math.max(0, slot.booked_count - booking.group_size);
-    }
-
-    const label = status === 'confirmed' ? '預約已確認' : status === 'rejected' ? '預約已婉拒' : '預約已更新';
-    if (status === 'confirmed' || status === 'rejected') {
-      nextState.notifications.unshift(makeNotification(
-        status === 'confirmed' ? 'booking_confirmed' : 'booking_rejected',
-        label,
-        `${booking.attendee_name} 的參訪狀態已更新。`
-      ));
-    }
-
-    rememberBooking(booking);
-    commit(nextState);
+    const result = updateBookingStatusMutation(getDemoStateSnapshot(), bookingId, status, note);
+    if (!result) return;
+    rememberBooking(result.booking);
+    commit(result.nextState);
   }, [commit]);
 
   const addSlot = useCallback((input: NewSlotInput) => {
-    const nextState = cloneDemoState(getDemoStateSnapshot());
-    const slot: TimeSlot = {
-      id: `slot-${Date.now()}`,
-      artisan_id: input.artisan_id,
-      date: input.date,
-      start_time: input.start_time,
-      end_time: input.end_time,
-      max_capacity: input.max_capacity,
-      booked_count: 0,
-      is_active: true,
-      created_at: new Date().toISOString(),
-    };
-    nextState.slots.push(slot);
+    const { nextState, slot } = createSlotMutation(getDemoStateSnapshot(), input);
     commit(nextState);
     return slot;
   }, [commit]);
@@ -433,17 +500,40 @@ function readRememberedBookings(): Booking[] {
   }
 }
 
+function requiredText(value: string, message: string) {
+  const text = value.trim();
+  if (!text) throw new Error(message);
+  return text;
+}
+
+function optionalText(value: string | null | undefined) {
+  const text = value?.trim() ?? '';
+  return text || null;
+}
+
+function requiredTime(value: string, message: string) {
+  const text = requiredText(value, message);
+  if (!/^\d{2}:\d{2}$/.test(text)) throw new Error(message);
+  return text;
+}
+
+function normalizePositiveInteger(value: number, message: string) {
+  if (!Number.isInteger(value) || value < 1) throw new Error(message);
+  return value;
+}
+
 function makeNotification(
   type: DemoNotification['type'],
   title: string,
-  message: string
+  message: string,
+  timestamp = new Date().toISOString()
 ): DemoNotification {
   return {
-    id: `notice-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    id: `notice-${Date.parse(timestamp) || Date.now()}-${Math.random().toString(16).slice(2)}`,
     type,
     title,
     message,
-    created_at: new Date().toISOString(),
+    created_at: timestamp,
     read: false,
   };
 }

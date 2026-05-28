@@ -11,6 +11,7 @@ export default function SlotsPage() {
   const demo = useDemoData();
   const [showForm, setShowForm] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [formError, setFormError] = useState('');
 
   const artisan = useMemo(() => {
     return demo.state.artisans.find((item) => item.user_id === profile?.id) ?? demo.state.artisans[0] ?? null;
@@ -35,15 +36,20 @@ export default function SlotsPage() {
   const handleAddSlot = (event: React.FormEvent) => {
     event.preventDefault();
     if (!artisan) return;
-    demo.addSlot({
-      artisan_id: artisan.id,
-      date: form.date,
-      start_time: form.start_time,
-      end_time: form.end_time,
-      max_capacity: form.max_capacity,
-    });
-    setShowForm(false);
-    setForm({ date: demoDate(4), start_time: '09:00', end_time: '11:00', max_capacity: 8 });
+    setFormError('');
+    try {
+      demo.addSlot({
+        artisan_id: artisan.id,
+        date: form.date,
+        start_time: form.start_time,
+        end_time: form.end_time,
+        max_capacity: form.max_capacity,
+      });
+      setShowForm(false);
+      setForm({ date: demoDate(4), start_time: '09:00', end_time: '11:00', max_capacity: 8 });
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : '新增時段失敗，請檢查欄位');
+    }
   };
 
   if (!artisan) {
@@ -65,7 +71,13 @@ export default function SlotsPage() {
             管理 {demo.getProfile(artisan.user_id)?.name} 的開放參訪時段
           </p>
         </div>
-        <button onClick={() => setShowForm(!showForm)} className="btn-primary !py-2.5 text-sm">
+        <button
+          onClick={() => {
+            setFormError('');
+            setShowForm(!showForm);
+          }}
+          className="btn-primary !py-2.5 text-sm"
+        >
           {showForm ? '取消' : '+ 新增時段'}
         </button>
       </div>
@@ -121,6 +133,11 @@ export default function SlotsPage() {
           <button type="submit" className="btn-primary w-full !py-3 text-sm">
             新增
           </button>
+          {formError && (
+            <p className="mt-3 rounded-xl border border-danger-400/20 bg-danger-400/8 px-4 py-2.5 text-sm font-medium text-danger-600">
+              {formError}
+            </p>
+          )}
         </form>
       )}
 

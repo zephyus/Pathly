@@ -48,31 +48,6 @@ export default function BookingPage() {
     return `${slot.date} ・ ${slot.start_time.slice(0, 5)}-${slot.end_time.slice(0, 5)}`;
   }, [slot]);
 
-  const dashboardHref = useMemo(() => {
-    if (!slot) return '/dashboard';
-    const query = new URLSearchParams({
-      demoBooking: '1',
-      slotId: slot.id,
-      name: form.attendee_name.trim() || profile?.name || 'Demo 參訪者',
-      contact: form.contact.trim() || profile?.email || '',
-      group: String(form.group_size),
-      role: profile?.role || 'student',
-    });
-    if (form.grade.trim()) query.set('grade', form.grade.trim());
-    if (form.course_topic.trim()) query.set('topic', form.course_topic.trim());
-    return `/dashboard?${query.toString()}`;
-  }, [
-    form.attendee_name,
-    form.contact,
-    form.course_topic,
-    form.grade,
-    form.group_size,
-    profile?.email,
-    profile?.name,
-    profile?.role,
-    slot,
-  ]);
-
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!user || !slot) return;
@@ -166,7 +141,7 @@ export default function BookingPage() {
             Demo 通知已寫入本機後台，你可以到職人後台確認這筆預約。
           </p>
           <div className="flex gap-3">
-            <Link href={dashboardHref} className="btn-secondary flex-1 text-center">
+            <Link href="/dashboard" className="btn-secondary flex-1 text-center">
               看後台
             </Link>
             <Link href={`/artisan/${artisan.id}`} className="btn-primary flex-1 text-center">
